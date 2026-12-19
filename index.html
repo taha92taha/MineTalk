@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MineTalk | Minecraft Voice Chat</title>
+<style>
+*{box-sizing:border-box} body{margin:0;min-height:100vh;font-family:Tahoma,Arial,sans-serif;color:#fff;background:linear-gradient(#10160c99,#10160cbb),url('background.png') center/cover fixed;display:grid;place-items:center;padding:20px}
+.panel{width:min(520px,100%);background:#172016eF;border:3px solid #6b9b45;border-radius:16px;padding:24px;box-shadow:0 12px 40px #0009;text-align:center}
+h1{font-size:clamp(30px,8vw,48px);margin:0 0 6px;color:#a6e36c;text-shadow:3px 3px #29431d}
+.sub{color:#d8e8ce;margin:0 0 22px}.field{width:100%;padding:14px;border:2px solid #668b4c;border-radius:9px;background:#0d140c;color:#fff;font-size:17px;text-align:center;margin:8px 0}
+button{border:0;border-radius:9px;padding:13px 18px;font-size:16px;font-weight:bold;cursor:pointer;margin:6px;background:#76b843;color:#10200b;box-shadow:0 4px #416b26}
+button.secondary{background:#d6a64c;box-shadow:0 4px #876326}.buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.status{margin:18px 0 8px;padding:12px;border-radius:9px;background:#0c130c;color:#d9f4c7;min-height:44px}
+.room{font-size:22px;letter-spacing:2px;color:#ffe08a;font-weight:bold;direction:ltr;display:block;margin:8px}
+.small{font-size:12px;line-height:1.8;color:#c5d0bf;margin-top:18px}.hidden{display:none}
+</style>
+</head>
+<body>
+<main class="panel">
+  <h1>MineTalk</h1>
+  <p class="sub">🎮 ویس چت دوستان ماینکرفتی</p>
+  <div id="start">
+    <button id="create">ساخت اتاق ویس</button>
+    <hr style="border-color:#49613b;margin:20px 0">
+    <input id="roomInput" class="field" placeholder="کد اتاق دوستت را وارد کن" maxlength="80">
+    <button class="secondary" id="join">ورود به اتاق</button>
+  </div>
+  <div id="inside" class="hidden">
+    <p>کد اتاق برای دعوت دوستان:</p>
+    <span class="room" id="roomCode"></span>
+    <button class="secondary" id="copy">کپی کد اتاق</button>
+    <div class="buttons">
+      <button id="mute">قطع میکروفون</button>
+      <button class="secondary" id="leave">خروج از اتاق</button>
+    </div>
+  </div>
+  <div class="status" id="status">برای شروع، اتاق بساز یا کد دوستت را وارد کن.</div>
+  <audio id="remoteAudio" autoplay playsinline></audio>
+  <p class="small">برای استفاده، اجازه دسترسی به میکروفون را بده. این نسخه برای کارکردن به اینترنت و آدرس HTTPS نیاز دارد. صدای شما به‌صورت مستقیم بین مرورگرها منتقل می‌شود.</p>
+</main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let peer=null, stream=null, call=null, muted=false, isHost=false;
+function status(t){$('status').textContent=t}
+async function mic(){if(!stream) stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});return stream}
+function showRoom(id){$('start').classList.add('hidden');$('inside').classList.remove('hidden');$('roomCode').textContent=id}
+function cleanup(){if(call){call.close();call=null} if(peer){peer.destroy();peer=null} if(stream){stream.getTracks().forEach(t=>t.stop());stream=null} $('remoteAudio').srcObject=null; $('inside').classList.add('hidden');$('start').classList.remove('hidden');muted=false;$('mute').textContent='قطع میکروفون'}
+function acceptCall(c){call=c;c.answer(stream);c.on('stream',s=>{$('remoteAudio').srcObject=s;status('🎧 تماس وصل شد؛ می‌توانید صحبت کنید.')});c.on('close',()=>status('تماس پایان یافت.'));c.on('error',e=>status('خطای تماس: '+e.message))}
+$('create').onclick=async()=>{try{status('در حال ساخت اتاق...');await mic();peer=new Peer();isHost=true;peer.on('open',id=>{showRoom(id);status('اتاق ساخته شد. کد را برای دوستت بفرست.');});peer.on('call',acceptCall);peer.on('error',e=>status('خطا: '+e.message));}catch(e){status('دسترسی میکروفون ممکن نشد؛ اجازه میکروفون را فعال کن.')}};
+$('join').onclick=async()=>{const id=$('roomInput').value.trim();if(!id)return status('اول کد اتاق را وارد کن.');try{status('در حال اتصال...');await mic();peer=new Peer();peer.on('open',()=>{showRoom(id);call=peer.call(id,stream);call.on('stream',s=>{$('remoteAudio').srcObject=s;status('🎧 به اتاق وصل شدی؛ می‌توانی صحبت کنی.')});call.on('error',e=>status('خطای تماس: '+e.message));call.on('close',()=>status('تماس پایان یافت.'))});peer.on('error',e=>status('اتصال ناموفق بود: '+e.message));}catch(e){status('دسترسی میکروفون ممکن نشد؛ اجازه میکروفون را فعال کن.')}};
+$('mute').onclick=()=>{if(!stream)return;muted=!muted;stream.getAudioTracks().forEach(t=>t.enabled=!muted);$('mute').textContent=muted?'روشن کردن میکروفون':'قطع میکروفون'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('roomCode').textContent);status('کد اتاق کپی شد.')}catch(e){status('کد را دستی کپی کن.')}};
+$('leave').onclick=()=>{cleanup();status('از اتاق خارج شدی.')};
+window.addEventListener('beforeunload',cleanup);
+</script>
+</body></html>
